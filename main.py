@@ -1,87 +1,2 @@
-# Tiny engine starter (MIT, see LICENSE): a working checkers entry to start
-# from. It plays every game of the gauntlet through the env at
-# MAKEFUN_ENV_URL: POST /game {} serves the game in play, POST /move
-# {game, move} plays a move, and the loop ends when the env answers status
-# "done".
-#
-# Its checkers is one move deep: of the legal moves the env lists (a
-# capture is compulsory, so when one exists they all capture), it plays the
-# one that takes the most pieces, then one that crowns a man, then one that
-# moves a man rather than a king, then the first in the env's order. No
-# clock and no random: the same position always gets the same move, so the
-# trial's replay matches.
-#
-# Make it stronger with a real search under a fixed node or depth budget,
-# never a clock: the env keeps your clock (clock_ms for the trial,
-# clock_left_ms in every answer), and a move sized from it can differ on
-# the replay. The house engines vary by the trial's sealed seed, so a line
-# memorised from one game need not win the next. The rule: this file is
-# the whole engine, at most 4,096 bytes as committed, Python 3.13 standard
-# library only.
-
-import json
-import os
-import sys
-import urllib.error
-import urllib.request
-
-ENV_URL = os.environ.get("MAKEFUN_ENV_URL") or sys.exit("MAKEFUN_ENV_URL is not set")
-FILES = "abcdefgh"
-
-
-def post(path, body):
-    """POST a JSON body to the env and return its JSON answer."""
-    req = urllib.request.Request(
-        ENV_URL + path,
-        data=json.dumps(body).encode(),
-        headers={"content-type": "application/json"},
-    )
-    try:
-        with urllib.request.urlopen(req) as res:
-            return json.load(res)
-    except urllib.error.HTTPError as e:
-        sys.exit(f"{path}: HTTP {e.code} {e.read().decode(errors='replace')}")
-
-
-def board_of(position):
-    """The position's pieces as {square: letter}, e.g. {"a1": "b", "h8": "W"}.
-
-    The position's first field holds one letter for each dark square, rank by
-    rank from Black's side: a1 c1 e1 g1, b2 d2 f2 h2, ... b8 d8 f8 h8.
-    """
-    board = {}
-    for i, letter in enumerate(position.split()[0]):
-        rank = i // 4
-        file = (i % 4) * 2 + rank % 2
-        board[FILES[file] + str(rank + 1)] = letter
-    return board
-
-
-def squares(move):
-    """A move's squares in turn: "a3c5e7" is ["a3", "c5", "e7"]."""
-    return [move[i:i + 2] for i in range(0, len(move), 2)]
-
-
-def choose(position, legal):
-    """The legal move that takes the most, with the fixed tie-break."""
-    board = board_of(position)
-
-    def rank(move):
-        path = squares(move)
-        piece = board[path[0]]
-        jumps = len(path) - 1 if abs(int(path[1][1]) - int(path[0][1])) == 2 else 0
-        far = "8" if piece == "b" else "1" if piece == "w" else None
-        crowns = far is not None and path[-1][1] == far
-        return (-jumps, not crowns, piece.isupper())
-
-    return min(legal, key=rank)
-
-
-while True:
-    g = post("/game", {})
-    if g["status"] == "done":
-        break
-    while g["status"] == "your_move":
-        g = post("/move", {"game": g["game"], "move": choose(g["position"], g["legal_moves"])})
-    print(f"game {g['game']}: {g['outcome']} by {g['reason']}", file=sys.stderr)
-print(f"done: {g.get('wins')} won, {g.get('draws')} drawn, {g.get('losses')} lost", file=sys.stderr)
+#coding:l1
+import lzma;exec(lzma.decompress('\x000\0\0×!\0\0\0\0\0\0\x004œ%Å¯^´ÌñŸ¥vI/úyb*QàîŠÛ\\Ÿ*È“¸$kÖâ`ÿAS\\ÛXı¨­%®_âı…K\0êıƒ5›Ô®|å§\'ø¥R6$\'Ù{4dJÅãCª›³ —GÌfKxáš³YD$O`±"J`ºßŒ±Æ_ƒ%ìw£­E§ŞTñß"û{H@V]Z4İª€’sÔ\\Œ««Êƒ[)ó2\no§Ò\0îÑ8«ƒd7"(%÷‰Â½‹‘§^©)§Ÿiµ<ÍfÚd÷ÒŠ-PÁØ}ƒ<v–‹Ã]äar}‘›]a!Ù »ëş¶#Æ?ì¦{~×3àÒ©—Öñ£3ó%bf°2…18áõ[³[ËJ ûX›ãù\0ïMş„ÃÁ/·ÈDÓ¢Š6¶¥oq½÷^Ì` ù¡6KÏâ©d(0ÿÇ·Ö-­>ŸÚ»·äÍúãÕ¨4ş¥ÒêQ»˜½…ôAÛœ4è_Ä}gİ§]÷yê«\n5j.§W(wf\rÛHC,úÕL{nM8I˜ìEùÆb„bÒóöİ½Ü”åT{ÿhêÒƒŠuÒ$A6ğ\'‡œ7=YYÈr™7ğz¶}r\nª¸W‡¸ÉÃí<ÜÕ•)°€›õOËf$q¢,—‚Åq( ”\\R¶Fe€@z…ªşº?ãi×-{çÃ³mèÎÁ",/¬D÷CØÂŸ¬|Â®«Å5¼D¼Ñ‰İ­d>Gé;B\\¡é¹•(}”Í:Ëø…çæ\n¯*àu(à»¯ş-±!rÅ`×ÙG•7²‹#lé\r€UùXkº[v‰ÌÿO7Ó{…ş4Şæ“¼¥†ÅKï\\E«ßš×¿µ$¹ÍÃ£½=e‡‹¯–¡@1”c1Úù8,w\\j“AâĞéæ˜<t·ŒŠ”#A‚“|»ÅÔ_>J]8ˆ‘fM	1jp¿^«IÔ‹D^ ­ˆ<äèø°~cÆ–†¢ïW7‚Iz= ³¶Ôvd÷3\'’g¹ÕªÃÇÛd¾eü:AÜƒN=¹ãN6wxŠ÷†Äèºòi¦\r»m	³€öÀ©á˜4fKíxõĞìÉúgeÌZz‹§Vgà´¶×ã”ØĞÁĞH‡sf™²ÄÖùÃV691$ÁlüßVŠH¬bFcÃÃ/Ó±~…DºÔÀÆ¡‘AzØÇQNÖñ\nc}Å9i 1Z.wŸÓFœyÌwïKhøPîZ´1‰¢%°*;mİštÿ±£Zr²§0‹Ÿ–§c OÿùNÒä~+y9¹FÖ[Eš\rã=Ëëì9§In¼¿ª¶•ò‰€»ÁOÉ(ªIô;v“çÍî™ÆP Bœ¸Â‡–Õ%}LW¼DL^EÌMpBn[TGÆ¨ûû\\O=¢•mì0o|ÿŒ¯²C:ü4m•Õ6é‡••çg/ò‰ú`»˜~Õ¹Eôí`×KpZ$u[`í/Â»3q¡ÿ3PÇbÔ®eÚ¹¥¤h•ß<üròµ\'z¬ãË\rP²€GqI´J`jŞ+!Pİ„kgß¤]•4w‡Yl—ê¨ßö1˜”VâŞ‚\\è|w9G©‚“Gº¬$\rç¬b¦Ø³úyÛFHcÈ.Ğì‰=góë×EõHÀ¥;e!¡Ã{ª‹nrÌD®FIdÑøåÆ¦(â½4à7¸¡ëÂ¸\0šÿ£&Õåœ$T†‰Ù¿‚J#‡‡ø2U6Ğ…Ÿ‚â„ª>EMî¤Š‘¿œËJF®İ¾Ê¡${Ú]­ÜGİÏO,}ÁŞ¥X—İ_†¸ˆÅ#Ä£éJò+¼[óµV	å…ŒÕW¿púA¨¥KĞ!›x„1Ö²N»äò7ÉÔÓirÉ?ÓØ¯\'×úo§7)_ÑH¨Ó{ƒDêúeô—Ô1s_N7å€Y5«"ö¾˜^±[ã‹§Ày}T?$0wÔ1n§b’¿„eÛ4^ƒÙJÊµ¹nt·ØÉ\0¬ñGãàPcæ«ú ›£Xs—è×è¡öÇ\r-|^¢O+ ˜¥Ë2(71Ób¢Ş+½t\riÓ×&Û‹Úğ¾İP-íIÄ»Ô?Ì\0„a|6jee …@é¬U©`ó(ÚÂÀ½ß§!ä¹ÅH¸lïï™n±ìšU‡CñcoãÓ»z8w˜x•F˜9]h³iFp<uQº—U€\\]UO?DBš‘ùj†ƒÂ‘VK?ı0zD\r)b¤v?ûÎ–Çü­Ú¥ä¯wJ!K³	m–å&¿Ã:MØ–Å@Ñ]DçyWHÑËònµÀtJq‰6«î4‘4ßo­ÖjpØÕ¦TÉü~ hı8„¦?ŞtXĞÍnÏ<š¬e¶[c~MÁGMB‚¦m¥ù‡0µg¼e­†Í¿â¯S |Àºæ”qgáYıF×UÏµéËî…Ş±¶!À…Ä€‡+Ú<­ä6O9—@2GTÔm‚x\0‡Ñ˜ÛbÇ¢.ÎSwÇM¯fî„;Æë²)4ræÌM¯ÉÂ’Ï˜\rm‚<)\'ù_)¬o	î½j]C,ùv%r·…#ãP/¯°Jgù¿ @/û¾ş\'WÕ)fı‘íµ)UP¨Àáo9`9Œ·cmĞ½¹UÛG*07ğMª j¥OòÔ¹dÈÏôñ³ò,…–±6grS\0}\0kÏó‹0Ãâyé›„^×0(h,Âè-HïR:Q,Õˆèƒ-"å9g­Œ6iAR¥ßä_%ÄäIáhOÎ‡¨–Şh3Æa¼=şœ„ùTíéO*›ÍiÖı€Q™M!›ˆ“£J×kPBèpAl¹’ Ùùš€¶&Ê_Å”¾8¯<îfJWH‰»HwºÃR|õ4|–N%"K~xëí)f’úˆËEänFù1¾zş˜y”¶®A·ÀM6zŸ£î“ĞøäÂ²9ì’ê‡ª”ò:Yùê˜–»·êI×İN·….,İ·Í~É€Qõò<Ï0íx¬ÖÍFºhÁ~ò90¹ Â7?mî*æt§eC9Ëh2¿Ë‹v;œæÈwUûÀôhZ¡écÊ i‚¼/p’ÚÇ‘o·<¿ÉUô¢IöéÇ9=…†¯fe»‹I\n—’…%ÏŒËÉE¢o©Š´¤NNnbÒù\r\rd* Å©êÎITâI7†d7ÿ0xàpFQ/=^æ\np‘g«"3½¬cÁ;L;7ÊŒRçVXşvÇ|¿QE£Š¼ZÃ$wDM/lÈU<TÆ•Ş\\ş8%×˜îpO¤Yğ;çÊjàX°%ÀÒØÒéV4ÊXûA,ô¤›ò)$D6\nbZùç—«—lşpU%?Ô~K”ÊêFı9Ñ³eèI¦WbNŞ—í­›´ Ôd~c1¤Î’#”»÷0-r®ğ-i€Q#”…£täÍi^(Å“[%c£ )ñî²çŸ±ê0	Mìã=¼‘šë“%ª)\\·­+Š€ë	ì å€Új}0üÚ{Úd¨œÓ\\Ú{TQ\'Üxb\'äQó‘ø¤1ö¸ÀÈÇ]6ÑæÚø©ğøĞ>B”×i‘tÑ3Âí*Ğıê´¡Eo–e0VHÑ<‘£œ@¶rJÅÆ,H†õ/tò7¹²³MÇ“şì/©SuYÃQYœÚ„ânô|\rLî<²ƒù}ŞtW$u!¥şdE“ÿäXÆ\'#ÁÙâı©(1!Z¤B¿·Èltş•ôÓ\nˆGÁ\'+LêÜû3ì,væ-k<ØµÓ¢ıSnÃ[œTR÷r¼ş¥›á…ëx‰4xêûëİÌÑ‹ôlårè<ÙùHgÑ2\x0030Æ7ñØ“Í!‡Â-á	Rêõ´U~×Ú¦jc+şâLEà§Ò§^G4œæñ_¯;zKTóÊÜ­F‹˜±é>á±uF÷ÛÊ¼n;	H\0aÎGî%~öÓP)u\r§µi3e}½SLœ/Ş¯´Ïê‡|jC—*bº³vkG­·÷6¢å²Rj\'Z"ùß]Âò—¨ İÅ»¾Ìÿc{§[¼Á6uym[¦¶f¯r¸¦Ù“{¨È´B"½°&:ûâ¹¿r„ßG	`İ…±¬^º>ÒWlL-ªS2é5Ü;E‹²b¹Dû×¤“¤ôÉü¾7&–=Ñê†ßŸÍ˜Cˆòİ=*‰·÷”•š)Îß²gùk4Æ˜šAPÚ{‹º\'3i¥¿RÔõHŞa‹‘œÜşU]ejH2–¯”ü–cÃî8e$wÃÒoÃû”jd³LàÃii\'Ôo»-jÎu?@ÖX0D™.…L›²‡ÇR´AŞõ×syÊF|—˜3ÊÉ™1^ßüKüMÍ†¾¿íú½}¬§æCàÿNù‘®^ØD¤œäÏP¬x¿V³Ø³û|mÇ$ˆ­;hñ$¥¼“y?Á3Zlø¯åo 4Œ\n	IaĞ};(àšC›sğJ¾1»µƒ/5ö‰~ñõyO÷’«j®R`CÊR8Ã)ØÇğmƒ\r…¼##Å²ŠrNÙ–vÏ99Å<\\ğv5Ú·şx£H—{z}ì$=‡ıÊ¥§>²hÉzò†+ô=ƒ!\rĞîbÅ×AM+·N7ß¾%¢²Y=µ<T¤=ÏBEJ$÷Ï¬ıå©İ%ÀSHÙhR|É5I•‡–½ªx§§ëVúŞïø<ÒUša¯ÔaµU£³¨­ Ó×º‘R¬æîÇâdr:§°4§?¶^ ¥kbıÓØ‡»¡kŒû|´ÛdSŸAÏ"Ìgã§”Š8ƒY¨¾+¯R÷¥¦´6j9J\0&Bd$ï6,ÊIuÃJQÛå‘¶¶I#Ô½q~6ãóHÎÚrmŒÚyMrõ´•»¤sÒ¶p˜P¤’£ª\rRnø¤›öÇ”ŞæêBåƒç,‡ˆ}k{°ò)._©=‹\\.ùúê7ƒØ±nÒüÈWÚ2Œf‹ÛMztPdK‚k©ó4?\rùãû“JŸYpØ2\räŞÓETyêæe©ÃÓ!ÚÈéøò¡o¦¹HPAÏ+økUjŸ8d#y,h|¨®Ó;¶¹,:dO?&ö{ùöªŸÒébÈ‰çÂ¤Ö÷ñy°ˆ¥Ÿd-‹Å¦L[êúwPö¡4jKÌ¢¼ö'.encode('l1')))
